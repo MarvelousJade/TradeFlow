@@ -56,13 +56,13 @@ for attempt in {1..30}; do
         break
     fi
 
-    if "${wp_cli[@]}" core install \
+    if last_db_error="$("${wp_cli[@]}" core install \
         --url="$site_url" \
         --title="${TRADEFLOW_SITE_TITLE:-TradeFlow}" \
         --admin_user="$TRADEFLOW_ADMIN_USER" \
         --admin_password="$TRADEFLOW_ADMIN_PASSWORD" \
         --admin_email="$TRADEFLOW_ADMIN_EMAIL" \
-        --skip-email >/dev/null 2>&1; then
+        --skip-email 2>&1)"; then
         wordpress_ready=true
         break
     fi
@@ -72,6 +72,8 @@ for attempt in {1..30}; do
 done
 if [[ "$wordpress_ready" != true ]]; then
     echo >&2 "WordPress could not connect to MySQL within 60 seconds."
+    # Show the last error so the cause (database powered off, bad credentials, TLS) is visible in Render logs.
+    printf '%s\n' "${last_db_error:-}" | sed -e 's/<[^>]*>//g' | grep -v '^[[:space:]]*$' | head -n 5 >&2 || true
     exit 1
 fi
 
